@@ -1,0 +1,77 @@
+{
+  "schema": 0,
+  "title": "Skills Menu: Improved",
+  "description": "A tag picker next to the skill list: pick tags (Stealth, Hostages, Assault Rifle, ECM Jammer, ...) and the skills with them move to the top, the rest are greyed out. Our tags also show on the skill cards. The tags are in tags.ini in the mod's folder.",
+  "applies": "live",
+  "allowToggle": false,
+  "settings": {
+    "enabled": {
+      "type": "toggle",
+      "label": "Tag picker",
+      "default": "true",
+      "description": "Shows the tag picker next to the skill list. Off: the skills screen is the game's own."
+    },
+    "game_tags": {
+      "type": "toggle",
+      "label": "Game tags",
+      "default": "true",
+      "description": "Lists the game's own tags (Assault Rifle, ECM Jammer, Sentry Turret, ...) in the picker under our tags."
+    },
+    "card_tags": {
+      "type": "toggle",
+      "label": "Tags on cards",
+      "default": "true",
+      "description": "Shows our tags on the skill cards, after the game's own (two tags fit on a card)."
+    },
+    "dim": {
+      "type": "number",
+      "label": "Grey out others",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": "0.4",
+      "description": "How visible the skills without a picked tag stay. 0 = invisible, 1 = not greyed out."
+    },
+    "match": {
+      "type": "choice",
+      "label": "Match",
+      "options": ["all", "any"],
+      "default": "all",
+      "description": "How picks match when the skills screen opens (the MATCH button switches it until the game closes). all: skills with every picked tag. any: skills with any picked tag."
+    },
+    "animate_cards": {
+      "type": "toggle",
+      "label": "Animated cards",
+      "default": "true",
+      "description": "Skill cards fade and rise in when the list changes: after a pick, for another group or sort, when the screen shows. Off: the list only dims a little while it's ordered."
+    },
+    "columns": {
+      "type": "choice",
+      "label": "Columns",
+      "options": ["3", "2"],
+      "default": "3",
+      "applies": "restart",
+      "description": "Columns of tags in the picker. 3: all tags fit without scrolling (a picked tag is green). 2: a narrower picker that scrolls (a picked tag also gets a check)."
+    },
+    "menu_width": {
+      "type": "number",
+      "label": "Picker width",
+      "min": 0,
+      "max": 600,
+      "step": 2,
+      "unit": "px",
+      "default": "0",
+      "advanced": true,
+      "applies": "restart",
+      "description": "Width of the tag picker. 0 = 400 with three columns, 320 with two."
+    },
+    "dev": {
+      "type": "toggle",
+      "label": "Self-test probes",
+      "default": "false",
+      "debug": true,
+      "applies": "restart",
+      "description": "Runs probes from the dev folder (dev/cmd.lua) and logs every pick."
+    }
+  }
+}
