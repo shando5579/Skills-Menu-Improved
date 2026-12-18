@@ -1,4 +1,4 @@
--- Skills Menu: Improved 1.0 (PAYDAY 3 3.12 Skills and Roles, UE4SS 3.0.1)
+-- Skills Menu: Improved 1.1 (PAYDAY 3 3.12 Skills and Roles, UE4SS 3.0.1)
 --
 -- A tag picker to the right of the skill list, built like the game's skill info panel next to it (and as tall: same
 -- top and bottom): blurred, half black, and on top the info panel's header: "// FILTER" small and grey, then how
@@ -17,7 +17,9 @@
 -- Matching skills move to the top of the list (the ones with most of the picks first, in the game's own order), the
 -- others stay below, greyed out. A tag of ours named like a GEAR group (Deployables, Tools, Throwables) also matches
 -- every skill with a tag of that group (Sentry, ECM Jammer, Frag, ...): a skill for one item is in that item's group
--- too. Our tags also show on the skill cards as the game's own tag chips, after the game's chips; when they don't all
+-- too. And the other way round (1.1): a skill for a whole group (Scavenger: any throwable) matches each of the group's
+-- items, after the skills that name the item; a skill the game ties to one item (Mad Bomber: Frag) matches only that
+-- one. Our tags also show on the skill cards as the game's own tag chips, after the game's chips; when they don't all
 -- fit, as many as fit and a "+N" chip for the rest (picked tags first, so they show). On the card under the mouse, all
 -- its chips (the game's too, lit ones still lit) go in a ticker: a clipped strip that rests, slides left at a steady
 -- pace until its last chip shows, rests, fades out and starts over. The info panel (right) lists all of the shown
@@ -59,7 +61,7 @@
 -- blueprint templates (paths with "Default__" or "_C:") are never touched; no object scans (no FindObject: without a
 -- class it crashes UE4SS); our tags live in a Lua table (custom gameplay tags can't be made from Lua); no Lua tables
 -- holding arrays of structs are given to the game.
-local VERSION = "1.0"
+local VERSION = "1.1"
 
 local BASE = (function()
     local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
@@ -205,19 +207,26 @@ local function shortName(internal, long)
 end
 for _, g in ipairs(GAME_TAGS) do shortName(g[1], g[2]) end
 -- The GEAR tab's groups (the game files keep the bags and the turret as placeables, the ECM Jammer as a tool; Snitch
--- and Snowy are guesses). A tag of ours with a group's name (Deployables, ...) also matches every skill with a tag of
+-- is thrown, Snowy is deployed). A tag of ours with a group's name (Deployables, ...) also matches every skill with a tag of
 -- that group.
 local GAME_GROUPS = {
     { "Weapons", { "AR", "SMG", "LMG", "Shotgun", "Pistol", "Revolver", "Marksman" } },
     { "Weapon traits", { "Versatile", "Bruiser", "Mayhem", "Precision", "Tactical", "CQC", "Cannon" } },
-    { "Deployables", { "Sentry", "AmmoBag", "MedicBag", "ArmorBag" } },
-    { "Tools", { "ECM", "Snitch", "Snowy" } },
-    { "Throwables", { "Frag", "Flashbang", "Smoke", "Shock", "Knife", "BolaWrap" } },
+    { "Deployables", { "Sentry", "AmmoBag", "MedicBag", "ArmorBag", "Snowy" } },
+    { "Tools", { "ECM" } },
+    { "Throwables", { "Frag", "Flashbang", "Smoke", "Shock", "Knife", "BolaWrap", "Snitch" } },
 }
 local GROUP_KEY = {}   -- internal game tag -> its group's name in lower case (the key of our tag of that name)
 for _, grp in ipairs(GAME_GROUPS) do
     for _, internal in ipairs(grp[2]) do GROUP_KEY[internal] = grp[1]:lower() end
 end
+-- Skills for a whole group by their tag, but not for every item in it: asset in lower case -> { what it's not for }.
+-- Stockpile: Bags, + and ++ add charges to the deployable bags, which the Sentry and Snowy aren't.
+local NOT_FOR = {
+    da_stockpile_deployablebagchargei = { Sentry = true, Snowy = true },
+    da_stockpile_deployablebagchargeii = { Sentry = true, Snowy = true },
+    da_stockpile_deployablebagchargeiii = { Sentry = true, Snowy = true },
+}
 
 -- ---------------------------------------------------------------- helpers
 
@@ -481,7 +490,8 @@ local function gameTagsOf(data, key)
     return g
 end
 -- Menu keys of a skill: our labels in lower case, the game's as "g:<internal name>", and for a game tag of a GEAR
--- group the key of our tag named like the group (a Sentry skill matches Deployables).
+-- group the key of our tag named like the group (a Sentry skill matches Deployables). A skill with our tag of a group
+-- and no game tag of it is for the whole group: it has the group's game tags too, as "group" instead of true.
 local function keysOf(data)
     if not valid(data) then return nil, {} end
     local key = name(data):lower()
@@ -489,7 +499,17 @@ local function keysOf(data)
     for _, label in ipairs(T.byAsset[key] or {}) do keys[label:lower()] = true end
     for _, g in ipairs(gameTagsOf(data, key)) do
         keys["g:" .. g] = true
-        if GROUP_KEY[g] then keys[GROUP_KEY[g]] = true end
+    end
+    for _, grp in ipairs(GAME_GROUPS) do
+        local gk, named = grp[1]:lower(), false
+        for _, g in ipairs(grp[2]) do named = named or keys["g:" .. g] == true end
+        if named then
+            keys[gk] = true
+        elseif keys[gk] then
+            for _, g in ipairs(grp[2]) do
+                if not (NOT_FOR[key] and NOT_FOR[key][g]) then keys["g:" .. g] = "group" end
+            end
+        end
     end
     return key, keys
 end
@@ -1280,22 +1300,28 @@ local function refresh(why)
         pcall(function() it = lv:GetItemAt(i) end)
         if valid(it) then
             local _, keys = keysOf(obj(it, "ItemData"))
-            local m = 0
-            for k in pairs(keys) do if S.picked[k] then m = m + 1 end end
+            local m, d = 0, 0   -- picks it has; those it names itself (not through its group)
+            for k, how in pairs(keys) do
+                if S.picked[k] then m = m + 1; if how == true then d = d + 1 end end
+            end
             if any or m == picks then
                 for k in pairs(keys) do avail[k] = true end
             end
-            items[#items + 1] = { o = it, m = m, i = #items + 1 }
+            items[#items + 1] = { o = it, m = m, d = d, i = #items + 1 }
         end
     end
     S.avail = avail
 
-    -- most picked tags first, otherwise the game's order
+    -- most picked tags first, of those the skills that name the picks, otherwise the game's order
     local moved = 0
     if picks > 0 then
         local want = {}
         for _, e in ipairs(items) do want[#want + 1] = e end
-        table.sort(want, function(a, b) if a.m ~= b.m then return a.m > b.m end return a.i < b.i end)
+        table.sort(want, function(a, b)
+            if a.m ~= b.m then return a.m > b.m end
+            if a.d ~= b.d then return a.d > b.d end
+            return a.i < b.i
+        end)
         local k = 1
         while k <= #want and want[k] == items[k] do k = k + 1 end
         S.busy = true
@@ -1866,12 +1892,18 @@ function FX.tickAt(rec, dt)
     if p < f then return -d, 1 - p / f end
     return 0, (p - f) / f
 end
--- Our tags in order: the picked ones first (they matter now), the rest as in tags.ini.
+-- Our tags in order: the picked ones first (they matter now), and with a game tag picked its group's (Flash:
+-- Throwables, why a skill for all throwables matches); the rest as in tags.ini.
 function FX.ordered(tags)
     if not next(S.picked) then return tags end
-    local out = {}
-    for _, t in ipairs(tags) do if S.picked[t:lower()] then out[#out + 1] = t end end
-    for _, t in ipairs(tags) do if not S.picked[t:lower()] then out[#out + 1] = t end end
+    local first, out = {}, {}
+    for k in pairs(S.picked) do
+        first[k] = true
+        local grp = GROUP_KEY[k:match("^g:(.+)$") or ""]
+        if grp then first[grp] = true end
+    end
+    for _, t in ipairs(tags) do if first[t:lower()] then out[#out + 1] = t end end
+    for _, t in ipairs(tags) do if not first[t:lower()] then out[#out + 1] = t end end
     return out
 end
 -- Screen pixels per slate unit (the UI's scale), so a ticker moves in whole pixels: its chips' boxes and texts (which

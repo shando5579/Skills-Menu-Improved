@@ -18,7 +18,8 @@ menu.
 
 - **Effects:** what a skill does, like Damage, Stealth, Hostages, Revives, Marking or Crew.
 - **Gear:** the game's own tags (ECM Jammer, Sentry, Flash, weapon types, ...) plus broader ones like Tools,
-  Deployables and Throwables.
+  Deployables and Throwables. These work both ways: Throwables also finds the Frag skills, and Frag also finds the
+  skills that work with any throwable.
 
 Pick a tag and the skills that have it move to the top of the list. The rest dim. MATCH ALL narrows it down with
 each pick, MATCH ANY adds to it, and RESET clears your picks.
